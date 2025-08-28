@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quiz Avanzado 🎉</title>
+<style>
+  * { box-sizing: border-box; margin:0; padding:0; }
+  body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(200deg,#faaf,#ffaa,#4ca150,#ffaa,#ff0);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; color: white;
+  }
+  .container {
+    position: relative;
+    background: rgba(0,0,0,0.7);
+    border-radius: 20px;
+    padding: 60px;
+    max-width: 900px; width: 100%;
+    text-align: center;
+    overflow: hidden;
+    display: none; /* se muestra tras la carga */
+  }
+  h2 { margin-bottom: 40px; font-size: 3.5rem; }
+  #question { font-size: 1.9rem; margin-bottom: 25px; }
+  #answers button {
+    display: inline-block; width: 50%;
+    margin: 15px 10%; padding: 20px 15px;
+    font-size: 1.4rem; border: none; border-radius: 10px;
+    background: #4ca; cursor: pointer; transition: 0.1s; font-weight: bold;
+  }
+  #answers button:hover { background: #ffaa00 }
+  button.correct { background: #4ca150!important; color:white; }
+  button.wrong   { background: #f44336!important; color:white; }
+  #startBtn, #pauseBtn {
+    margin-top: 15px; padding: 15px 30px;
+    font-size: 1.5rem; border-radius: 25px;
+  }
+  #startBtn { animation: pulse 1.5s infinite; }
+  .info { margin-top: 15px; font-size: 1.4rem; line-height: 1.8; }
+  .message { font-size: 1.4rem; margin: 15px 0; font-weight: bold; min-height: 24px; }
+
+  /* Emojis flotantes */
+  .floating-emoji {
+    position: absolute; font-size: 2.5rem;
+    animation: floatUp 1.2s ease-out forwards; pointer-events: none;
+  }
+  @keyframes floatUp { from { transform:translateY(0); opacity:1; } to { transform:translateY(-80px); opacity:0; } }
+  @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-6px);} 50%{transform:translateX(6px);} 75%{transform:translateX(-6px);} }
+  @keyframes bounce { 0%{transform:scale(1);} 30%{transform:scale(1.2);} 60%{transform:scale(0.9);} 100%{transform:scale(1);} }
+  @keyframes pulse  { 0%{transform:scale(1);} 50%{transform:scale(1.05);} 100%{transform:scale(1);} }
+  .shake { animation: shake 0.4s; }
+  .bounce { animation: bounce 0.4s; }
+
+  /* Pantalla de carga */
+  #loading-screen{
+    position: fixed; inset: 0;
+    background:#000; display:flex; flex-direction:column; justify-content:center; align-items:center;
+    z-index:9999; transition: opacity 1s ease; color:white;
+  }
+  #logo{
+    width:300px; max-width:80%; opacity:1; transition:opacity 1s ease; animation: zoomIn 3s ease forwards;
+  }
+  @keyframes zoomIn { 0%{transform:scale(0.7); opacity:0;} 50%{transform:scale(1.1); opacity:1;} 100%{transform:scale(1); opacity:1;} }
+
+  .progress-container{
+    position: relative; width:60%; height:20px; background:#333;
+    border-radius:10px; margin-top:30px; overflow:hidden;
+    display:none; transition: opacity 1s ease;
+  }
+  .progress-bar{ width:0%; height:100%; background:linear-gradient(90deg,#00c6ff,#0072ff); transition: width 0.3s; }
+  #progress-text{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:bold; font-size:1rem; z-index:10;
+  }
+  #tips{ margin-top:20px; font-size:1.2rem; font-style:italic; opacity:0.8; display:none; transition: opacity 1s ease; }
+
+  /* Pantalla de estadísticas */
+  #stats-screen{
+    background: rgba(0,0,0,0.8); border-radius:20px; padding:40px; text-align:center; display:none;
+    max-width:600px; width:100%;
+  }
+  #stats-screen h2{ font-size:3rem; margin-bottom:20px; }
+  #stats-screen p { font-size:1.5rem; margin-bottom:10px; }
+  #playAgainBtn{ padding:15px 30px; font-size:1.5rem; border-radius:25px; margin-top:20px; }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de carga -->
+<div id="loading-screen">
+  <img id="logo" src="MBGames.jpg" alt="Logo del juego" />
+  <div class="progress-container">
+    <div class="progress-bar" id="progress-bar"></div>
+    <span id="progress-text">0%</span>
+  </div>
+  <div id="tips">💡 Preparando el juego...</div>
+</div>
+
+<!-- Contenido del quiz -->
+<div class="container" id="quiz">
+  <h2>Quiz Avanzado 🧠</h2>
+  <p id="question">Presiona "Iniciar" para comenzar</p>
+  <div id="answers"></div>
+  <p class="message" id="message" aria-live="polite"></p>
+  <button id="startBtn">Iniciar ▶</button>
+  <button id="pauseBtn" style="display:none;">Pausar ⏸</button>
+  <div class="info" id="info" style="display:none;">
+    ⏱ Tiempo: <span id="time">10</span>s <br>
+    🏆 Puntos: <span id="score">0</span> <br>
+    ❤️ Vidas: <span id="lives">3</span> <br>
+    ✅ Correctas: <span id="correctCount">0</span> <br>
+    ❌ Incorrectas: <span id="wrongCount">0</span>
+  </div>
+</div>
+
+<!-- Pantalla de estadísticas -->
+<div id="stats-screen" class="container">
+  <h2>🎉 ¡Juego Terminado!</h2>
+  <p>🏆 Puntuación Final: <span id="finalScore">0</span></p>
+  <p>✅ Respuestas Correctas: <span id="finalCorrect">0</span></p>
+  <p>❌ Respuestas Incorrectas: <span id="finalWrong">0</span></p>
+  <p>⏳ Segundos de castigo acumulados: <span id="finalPenalty">0</span></p>
+  <button id="playAgainBtn">Jugar de nuevo ▶</button>
+</div>
+
+<script>
+/* 🔹 Pantalla de carga */
+const progressBar = document.getElementById("progress-bar");
+const progressText = document.getElementById("progress-text");
+const tips = document.getElementById("tips");
+const loadingScreen = document.getElementById("loading-screen");
+const container = document.querySelector(".container"); // primer .container = el quiz
+const logo = document.getElementById("logo");
+
+const mensajes = [
+  "💡 Responde rápido para ganar más puntos.",
+  "⚡ Si fallas, perderás tiempo del reloj.",
+  "🎯 Concéntrate y evita errores.",
+  "🏆 La práctica hace al maestro."
+];
+
+let progreso = 0;
+let indexTip = 0;
+
+function cambiarTip() {
+  tips.textContent = mensajes[indexTip];
+  indexTip = (indexTip + 1) % mensajes.length;
+}
+
+// Espera 4s con solo el logo, luego muestra barra + tips
+setTimeout(() => {
+  document.querySelector(".progress-container").style.display = "block";
+  tips.style.display = "block";
+  setInterval(cambiarTip, 3000);
+
+  const intervalo = setInterval(() => {
+    progreso = Math.min(100, progreso + 2);
+    progressBar.style.width = progreso + "%";
+    progressText.textContent = progreso + "%";
+
+    if (progreso >= 100) {
+      clearInterval(intervalo);
+
+      // Fade de barra y tips
+      document.querySelector(".progress-container").style.opacity = "0";
+      tips.style.opacity = "0";
+
+      // Fade del logo
+      setTimeout(() => { logo.style.opacity = "0"; }, 1000);
+
+      // Sacar overlay (quita eventos + oculta)
+      setTimeout(() => {
+        loadingScreen.style.opacity = "0";
+        loadingScreen.style.pointerEvents = "none"; // evita bloquear clics durante el fade
+        setTimeout(() => {
+          loadingScreen.style.display = "none";
+          container.style.display = "block"; // muestra el quiz
+        }, 1000);
+      }, 2000);
+    }
+  }, 200);
+}, 4000);
+</script>
+
+<script>
+/* 🎮 Juego */
+const correctSound = new Audio("corretc.mp3");
+const wrongSound   = new Audio("incorretc.mp3");
+const timeoutSound = new Audio("timeout.mp3");
+const bonusSound   = new Audio("secon.mp3");
+const lifeSound    = new Audio("life.mp3");
+
+function showFloatingEmoji(emoji) {
+  const cont = document.querySelector('.container');
+  const span = document.createElement('span');
+  span.textContent = emoji;
+  span.className = 'floating-emoji';
+  span.style.left = Math.random() * (cont.clientWidth - 40) + 'px';
+  span.style.bottom = "20px";
+  cont.appendChild(span);
+  setTimeout(() => span.remove(), 1200);
+}
+
+const questions = [
+    {question:"¿A quien se le identifica con este simbolo 卍?", answers:["Adolf","Napoleón","Alejandro","Sandino"], correct: "Adolf" },
+    {question:"¿cuantos animales metió Moisés al arca?", answers:["todos","Dos de cada uno","Ni Uno","2000"], correct: "Ni Uno" },
+    {question:"¿Cuando comenzo la segunda guerra mundial?", answers:["1/9/1939","4/2/2000","9/5/1842","1/10/1531"], correct: "1/9/1939" },
+    {question:"¿Cuales es el elemento mas peligroso de la TP?", answers:["Uranio","Fosforo","Arsénico","Francio"], correct: "Arsénico" },
+    {question:"¿cuantós huesos tiene una persona mayor🦴?", answers:["206","300","150","90"], correct: "206" },
+    { question: "¿Cuál es el planeta más grande del sistema solar?", answers: ["Tierra 🌍","Júpiter 🟠","Marte 🔴","Venus ♀️"], correct: "Júpiter 🟠" },
+    { question: "¿Cuál es la capital de Francia? 🇫🇷", answers: ["Londres 🇬🇧","Madrid 🇪🇸","París 🗼","Roma 🇮🇹"], correct: "París 🗼" },
+    { question: "¿Cuánto es 12 × 8? 🧮?", answers: ["96","108","88","120"], correct: "96" },
+    { question: "¿Qué animal es conocido como el rey de la selva?", answers: ["León 🦁","Tigre 🐅","Elefante 🐘","Cebra 🦓"], correct: "León 🦁" },
+    { question: "¿Cuál de estos emojis representa comida?", answers: ["🍎","🚗","🏠","📱"], correct: "🍎" },
+    { question: "¿En qué año llegó el hombre a la Luna? 🌕", answers: ["1969","1975","1965","1980"], correct: "1969" },
+    { question: "¿Cuál es el río más largo del mundo? 🌊", answers: ["Nilo 🏞️","Amazonas 🌳","Yangtsé 🏔️","Misisipi 🌲"], correct: "Amazonas 🌳"},
+    { question: "¿Qué gas respiramos para vivir? 💨:", answers: ["Oxígeno O2","Dióxido de carbono CO2","Helio He","Hidrógeno H2"], correct: "Oxígeno O2" },
+    { question: "¿Quién pintó la Mona Lisa? 🖼️:", answers: ["Van Gogh 🌻","Da Vinci 🎨","Picasso 🟦","Michelangelo 🏛️"], correct: "Da Vinci 🎨" },
+    { question: "¿Cuál es el océano más grande del mundo? 🌊", answers: ["Atlántico 🌊","Pacífico 🌊","Índico 🌊","Ártico ❄️"], correct: "Pacífico 🌊" },
+    { question: "¿Qué elemento tiene el símbolo 'Au'? 💍", answers: ["Plata","Oro","Hierro","Cobre"], correct: "Oro" },
+    { question: "¿Qué idioma se habla en Brasil?🇧🇷", answers: ["Español","Portugués","Inglés","Francés"], correct: "Portugués" },
+    { question: "¿Cuál es la fórmula del agua? 💧", answers: ["H2O","CO2","O2","NaCl"], correct: "H2O" },
+    { question: "¿Qué planeta es conocido como el planeta rojo? 🔴", answers: ["Marte","Venus","Mercurio","Saturno"], correct: "Marte" },
+    { question: "¿Quién escribió 'Romeo y Julieta'? 📖:", answers: ["Shakespeare","Cervantes","Tolstoi","Dante"], correct: "Shakespeare" },
+    { question: "¿Cuál es la montaña más alta del mundo? 🏔️", answers: ["K2","Everest","Aconcagua","Denali"], correct: "Everest" },
+    { question: "¿Qué instrumento tiene teclas blancas y negras? 🎼", answers: ["Guitarra","Piano","Violín","Batería"], correct: "Piano" },
+    { question: "¿Qué país tiene forma de bota? 🇮🇹", answers: ["Italia","España","Grecia","Francia"], correct: "Italia" },
+    { question: "¿Cuál es la capital de Japón? 🗾", answers: ["Tokio","Kioto","Osaka","Hiroshima"], correct: "Tokio" },
+    { question: "¿Qué vitamina obtenemos del sol? ☀️", answers: ["Vitamina A","Vitamina B","Vitamina C","Vitamina D"], correct: "Vitamina D" },
+    { question: "¿Cuál es el animal más rápido del mundo? ", answers: ["Cheetah 🐆","León 🦁","Tigre 🐅","Elefante 🐘"], correct: "Cheetah 🐆" },
+  ];
+
+let score=0, lives=3, baseTime=10, time=baseTime, timer=null, currentQuestion=null;
+let usedQuestions=[], correctStreak=0;
+let correctCount=0, wrongCount=0;
+let penaltySeconds = 0;
+
+const messageEl = document.getElementById("message");
+const questionEl = document.getElementById("question");
+const answersEl  = document.getElementById("answers");
+const scoreEl    = document.getElementById("score");
+const livesEl    = document.getElementById("lives");
+const timeEl     = document.getElementById("time");
+const startBtn   = document.getElementById("startBtn");
+const pauseBtn   = document.getElementById("pauseBtn");
+const infoEl     = document.getElementById("info");
+
+const statsScreen   = document.getElementById("stats-screen");
+const finalScoreEl  = document.getElementById("finalScore");
+const finalCorrectEl= document.getElementById("finalCorrect");
+const finalWrongEl  = document.getElementById("finalWrong");
+const finalPenaltyEl= document.getElementById("finalPenalty");
+const playAgainBtn  = document.getElementById("playAgainBtn");
+
+function startGame(){
+  // reset
+  score=0; lives=3; baseTime=10; time=baseTime;
+  usedQuestions=[]; correctStreak=0;
+  correctCount=0; wrongCount=0; penaltySeconds=0;
+
+  scoreEl.textContent=score; livesEl.textContent=lives;
+  timeEl.textContent=time;   messageEl.textContent="";
+  document.getElementById("correctCount").textContent=correctCount;
+  document.getElementById("wrongCount").textContent=wrongCount;
+
+  // mostrar
+  statsScreen.style.display = "none";
+  document.getElementById("quiz").style.display = "block";
+
+  startBtn.style.display="none";
+  pauseBtn.style.display="inline-block";
+  infoEl.style.display="block";
+  startBtn.style.animation = "none";
+
+  nextQuestion();
+}
+
+function pauseGame(){
+  clearInterval(timer);
+  questionEl.textContent="Juego en pausa ⏸";
+  answersEl.innerHTML="";
+  messageEl.textContent="";
+  startBtn.style.display="inline-block";
+  pauseBtn.style.display="none";
+  infoEl.style.display="none";
+  startBtn.style.animation = "pulse 1.5s infinite";
+}
+
+function nextQuestion(){
+  if(lives<=0 || usedQuestions.length===questions.length){ gameOver(); return; }
+
+  // Escoger pregunta no repetida
+  const available = questions.filter(q => !usedQuestions.includes(q));
+  currentQuestion = available[Math.floor(Math.random()*available.length)];
+  usedQuestions.push(currentQuestion);
+
+  // Pintar en UI
+  questionEl.textContent=currentQuestion.question;
+  answersEl.innerHTML="";
+  messageEl.textContent="";
+
+  currentQuestion.answers
+    .slice()
+    .sort(()=>Math.random()-0.5)
+    .forEach(ans=>{
+      const btn=document.createElement("button");
+      btn.textContent=ans;
+      btn.addEventListener("click", ()=>checkAnswer(ans, btn));
+      answersEl.appendChild(btn);
+    });
+
+  // Tiempo
+  time = baseTime;
+  timeEl.textContent=time;
+
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    time--;
+    timeEl.textContent=time;
+    if(time<=0){
+      clearInterval(timer);
+      lives = Math.max(0, lives-1);
+      score -= 20;
+      wrongCount++;
+
+      livesEl.textContent=lives;
+      scoreEl.textContent=score;
+      document.getElementById("wrongCount").textContent=wrongCount;
+
+      messageEl.textContent="⏰ ¡Se acabó el tiempo!";
+      timeoutSound.play();
+      showFloatingEmoji("⏰");
+      correctStreak=0;
+
+      // Castigo por timeout: -3s al baseTime (mín 10)
+      const before = baseTime;
+      baseTime = Math.max(10, baseTime - 3);
+      if (baseTime < before) {
+        penaltySeconds += (before - baseTime);
+        messageEl.textContent += " ⏳ -3s de castigo";
+        showFloatingEmoji("⏳");
+      }
+
+      setTimeout(nextQuestion,1500);
+    }
+  },1000);
+}
+
+function checkAnswer(answer,btn){
+  clearInterval(timer);
+  // Deshabilitar botones
+  [...answersEl.querySelectorAll("button")].forEach(b=>b.disabled=true);
+
+  if(answer===currentQuestion.correct){
+    correctCount++;
+    btn.classList.add("correct","bounce");
+    messageEl.textContent="✅ Correcto!";
+    correctSound.play();
+    showFloatingEmoji("✅");
+    correctStreak++;
+
+    // Puntos por racha
+    let pointsToAdd = 10;
+    if (correctStreak >= 8) {
+      pointsToAdd = 14;
+      messageEl.textContent += " 🎉 ¡Racha de +4 puntos!";
+    } else if (correctStreak >= 6) {
+      pointsToAdd = 13;
+      messageEl.textContent += " 🎉 ¡Racha de +3 puntos!";
+    } else {
+      messageEl.textContent += " ¡Ganaste 10 puntos!";
+    }
+    score += pointsToAdd;
+
+    // Vida cada 5 correctas
+    if(correctCount > 0 && correctCount % 5 === 0 && lives < 10){
+      lives++;
+      livesEl.textContent=lives;
+      messageEl.textContent+=" ❤️ ¡Ganaste una vida!";
+      lifeSound.play();
+    }
+
+    // Bono de tiempo cada 6 seguidas
+    if(correctStreak % 6 === 0){
+      baseTime += 3;
+      time += 3; // feedback inmediato en esta ronda
+      timeEl.textContent = time;
+      messageEl.textContent+=" ⏱️ ¡Recompensa: +3 segundos!";
+      bonusSound.play();
+      showFloatingEmoji("🔥");
+    }
+
+  }else{
+    // Incorrecta
+    score -= 10; wrongCount++;
+    lives = Math.max(0, lives-1);
+
+    btn.classList.add("wrong","shake");
+    messageEl.textContent="❌ Incorrecto!";
+    wrongSound.play();
+    showFloatingEmoji("❌");
+    correctStreak=0;
+
+    // Castigo por fallo: -2s al baseTime (mín 10)
+    const before = baseTime;
+    baseTime = Math.max(10, baseTime - 2);
+    if (baseTime < before) {
+      penaltySeconds += (before - baseTime);
+      messageEl.textContent += " ⏳ -2s de castigo";
+      showFloatingEmoji("⏳");
+    }
+  }
+
+  // Actualizar UI
+  scoreEl.textContent=score;
+  livesEl.textContent=lives;
+  document.getElementById("correctCount").textContent=correctCount;
+  document.getElementById("wrongCount").textContent=wrongCount;
+
+  setTimeout(nextQuestion,1500);
+}
+
+function gameOver(){
+  clearInterval(timer);
+  document.getElementById("quiz").style.display = "none";
+  statsScreen.style.display = "block";
+  finalScoreEl.textContent   = score;
+  finalCorrectEl.textContent = correctCount;
+  finalWrongEl.textContent   = wrongCount;
+  finalPenaltyEl.textContent = penaltySeconds;
+}
+
+/* Eventos */
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("pauseBtn").addEventListener("click", pauseGame);
+document.getElementById("playAgainBtn").addEventListener("click", startGame);
+</script>
+
+</body>
+</html>
